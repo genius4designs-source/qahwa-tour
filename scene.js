@@ -27,7 +27,7 @@ const SCENE = (function(){
     mats.sofa       = M({color:0x5c3a2a, roughness:.85});
     mats.fabric     = M({color:0x6b4a34, roughness:.9});
     mats.cream      = M({color:0xe6d6bd, roughness:.6});
-    mats.glass      = M({color:0xd6c6ae, metalness:0, roughness:.1, transparent:true, opacity:.09, side:THREE.DoubleSide});
+    mats.glass      = M({color:0xdfe6e6, metalness:.35, roughness:.04, transparent:true, opacity:.17, side:THREE.DoubleSide, envMapIntensity:2.4});
     mats.poly       = M({color:0xf6f1e4, roughness:.35, transparent:true, opacity:.55, emissive:0xffe9c8, emissiveIntensity:.18, side:THREE.DoubleSide});
     mats.warm       = M({color:0xffd9a0, emissive:0xffb96a, emissiveIntensity:2.6, roughness:.4});
     mats.warmSoft   = M({color:0xffe6c4, emissive:0xffcf9a, emissiveIntensity:1.2, roughness:.5});
@@ -97,12 +97,13 @@ const SCENE = (function(){
     }
     // glass mullions
     if(w.m==='glass'){
-      const n = Math.round(L/1.1);
+      const n = Math.round(L/0.85);
       for(let i=0;i<=n;i++){
         const t2 = i*L/n;
-        box(0.05,2.32,0.05, mats.steel, ax+ux*t2, 1.16, az+uz*t2, 0);
+        box(0.045,2.32,0.045, mats.brass, ax+ux*t2, 1.16, az+uz*t2, 0);
       }
-      box(0.05,0.05,L, mats.steel, ax+ux*L/2, 2.3, az+uz*L/2, ang);
+      box(0.05,0.05,L, mats.brass, ax+ux*L/2, 2.3, az+uz*L/2, ang);
+      box(0.06,0.04,L, mats.brass, ax+ux*L/2, 0.02, az+uz*L/2, ang);
     }
   }
 
@@ -178,6 +179,10 @@ const SCENE = (function(){
 
     // walls
     PLAN.walls.forEach(wall);
+
+    // solid timber fascia above the glass façade
+    box(0.26, 1.02, 12.1, mats.wood, 13.46, 3.12, 15.0);
+    box(0.30, 0.10, 12.2, mats.woodDark, 13.46, 2.63, 15.0);
 
     // west wall polycarbonate band (the open part)
     const poly = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 1.6), mats.poly);

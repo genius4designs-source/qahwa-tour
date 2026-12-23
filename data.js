@@ -25,7 +25,7 @@ PLAN.walls = [
   {a:[0,21],   b:[7,21],    t:.25, h:4.0, m:'wood', open:[[5.07,6.28]]},   // south of hall (back door)
   {a:[7,21],   b:[13.46,21],t:.25, h:3.6, m:'plaster'},                    // inner south
   {a:[7,9],    b:[13.46,9], t:.25, h:3.6, m:'plaster'},                    // inner north
-  {a:[13.46,9],b:[13.46,21],t:.18, h:3.6, m:'glass', open:[[10.3,12.2],[14.8,16.7]]}, // inner east
+  {a:[13.46,9],b:[13.46,21],t:.18, h:2.62, m:'glass', open:[[10.3,12.2],[14.8,16.7]]}, // inner east
   {a:[7.9,9],  b:[7.9,15.5],t:.12, h:3.0, m:'plaster'},                    // storage wall
   {a:[7.9,17.5],b:[11.4,17.5],t:.12,h:3.0, m:'plaster', open:[[9.7,11.1]]},// buffet north
   {a:[10.35,18.8],b:[11.4,18.8],t:.10,h:2.6,m:'plaster', open:[[10.5,11.2]]}, // wc north

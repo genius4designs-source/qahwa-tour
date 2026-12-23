@@ -24,14 +24,14 @@
   /* ---------------- poses ---------------- */
   const PI = Math.PI;
   const STOP_POSES = [
-    {id:'entry',  pos:[15.95,1.62,11.05], tgt:[11.10,1.50,11.90]},
-    {id:'buffet', pos:[10.35,1.62,16.15], tgt:[9.60,1.02,20.30]},
-    {id:'wc',     pos:[10.88,1.62,17.30], tgt:[10.90,1.15,20.20]},
-    {id:'kiosk',  pos:[8.40,1.62,16.05],  tgt:[7.40,1.20,19.50]},
-    {id:'hall',   pos:[4.95,1.68,17.40],  tgt:[2.90,1.05,9.00]},
-    {id:'screen', pos:[4.60,1.62,4.60],   tgt:[3.40,1.85,0.30]},
-    {id:'bar',    pos:[4.90,1.65,17.55],  tgt:[6.95,1.10,18.20]},
-    {id:'back',   pos:[4.75,1.62,18.55],  tgt:[5.70,1.28,20.95]}
+    {id:'entry',  pos:[15.30,1.60,11.15], tgt:[10.40,1.35,12.00], fov:60},
+    {id:'buffet', pos:[10.40,1.62,15.60], tgt:[9.50,1.05,20.00], fov:62},
+    {id:'wc',     pos:[10.85,1.58,17.45], tgt:[10.90,1.15,20.30], fov:72},
+    {id:'kiosk',  pos:[9.55,1.66,18.15],  tgt:[7.20,1.05,18.65], fov:70},
+    {id:'hall',   pos:[4.95,1.68,17.40],  tgt:[2.90,1.05,9.00],  fov:58},
+    {id:'screen', pos:[4.60,1.62,4.60],   tgt:[3.40,1.85,0.30],  fov:55},
+    {id:'bar',    pos:[4.55,1.62,16.05],  tgt:[6.90,1.30,18.30], fov:66},
+    {id:'back',   pos:[4.60,1.62,18.20],  tgt:[5.75,1.25,20.90], fov:58}
   ];
   const K = [];
   const key = (pose, w)=> K.push({pos:pose.pos, tgt:pose.tgt, fov:pose.fov||52, w:w, id:pose.id||null});
@@ -48,7 +48,8 @@
     if(i<STOP_POSES.length-1){
       const nx = STOP_POSES[i+1];
       const mid = {pos:[(s.pos[0]+nx.pos[0])/2, 1.64, (s.pos[2]+nx.pos[2])/2],
-                   tgt:[(s.tgt[0]+nx.tgt[0])/2, 1.25, (s.tgt[2]+nx.tgt[2])/2], fov:52};
+                   tgt:[(s.tgt[0]+nx.tgt[0])/2, 1.25, (s.tgt[2]+nx.tgt[2])/2],
+                   fov:((s.fov||52)+(nx.fov||52))/2};
       key(mid, 0.026);
     }
   });
