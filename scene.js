@@ -30,39 +30,75 @@ const SCENE = (function(){
     return mesh;
   }
 
+  /* real CC0 texture sets (ambientCG 1K) loaded progressively */
+  const TL = new THREE.TextureLoader();
+  const TCACHE = {};
+  function T(name, kind, srgb){
+    const key = name+'_'+kind;
+    if(TCACHE[key]) return TCACHE[key];
+    const t = TL.load('tex/'+key+'.jpg');
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    if(srgb) t.colorSpace = THREE.SRGBColorSpace;
+    TCACHE[key] = t;
+    return t;
+  }
+  function pbr(name, o){
+    o = o||{};
+    const m = new THREE.MeshStandardMaterial({
+      map: T(name,'d',true),
+      normalMap: T(name,'n'),
+      roughnessMap: T(name,'r'),
+      roughness: 1, metalness: o.metal||0, color: o.color||0xffffff
+    });
+    m.normalScale = new THREE.Vector2(o.ns||1, o.ns||1);
+    if(o.env!==undefined) m.envMapIntensity = o.env;
+    return m;
+  }
   function buildMaterials(){
-    // --- timber (walls, 1.2 m per tile; furniture finer) ---
-    const woodW = setRep(TEX.wood('#7b563c','#402b1c', 3), 1, 1);
-    const woodF = setRep(TEX.wood('#7b563c','#402b1c', 5), 4, 4);
-    const woodD = setRep(TEX.wood('#63432e','#33200f', 7), 1, 1);
-    const inter = setRep(TEX.interlock(), HALL.x1/2.4, HALL.z1/2.4);
-    const cer   = setRep(TEX.ceramic(), (INNER.x1-INNER.x0)/2.4, (INNER.z1-INNER.z0)/2.4);
-    const plas  = setRep(TEX.plaster('#54392b'), 1, 1);
-    const plasL = setRep(TEX.plaster('#664738'), 1, 1);
-    const zel   = setRep(TEX.zellige(), 1, 1);
-    const fab   = setRep(TEX.fabric(), 2, 2);
-    const bra   = setRep(TEX.brass(), 2, 1);
+    const inter = pbr('paving', {ns:1.0});
+    inter.map.repeat.set(HALL.x1/2.4, HALL.z1/2.4);
+    inter.normalMap.repeat.copy(inter.map.repeat);
+    inter.roughnessMap.repeat.copy(inter.map.repeat);
 
-    mats.floorHall  = mapMat({roughness:1, metalness:0, color:0xffffff}, inter);
-    mats.floorInner = mapMat({roughness:.62, metalness:0, color:0xffffff}, cer);
-    mats.wood       = mapMat({roughness:.78, metalness:0, ns:1.1}, woodW);
-    mats.woodDark   = mapMat({roughness:.82, metalness:0, ns:1.1}, woodD);
-    mats.woodFurn   = mapMat({roughness:.66, metalness:0, ns:1.0}, woodF);
-    mats.plaster    = mapMat({roughness:.96, metalness:0, ns:.7}, plas);
-    mats.plasterLt  = mapMat({roughness:.95, metalness:0, ns:.7}, plasL);
-    mats.zellige    = mapMat({roughness:.45, metalness:.05, color:0xffffff, ns:1.4}, zel);
-    mats.brass      = mapMat({color:0xffffff, metalness:1, roughness:.42, ns:.6}, bra);
-    mats.steel      = M({color:0x15120f, metalness:.7, roughness:.45});
-    mats.sofa       = mapMat({color:0xffffff, roughness:.92, metalness:0, ns:1.2}, fab);
+    const cer = pbr('tile', {ns:1.0});
+    cer.map.repeat.set((INNER.x1-INNER.x0)/2.0, (INNER.z1-INNER.z0)/2.0);
+    cer.normalMap.repeat.copy(cer.map.repeat);
+    cer.roughnessMap.repeat.copy(cer.map.repeat);
+
+    inter.color.setHex(0xb4b8bd);
+    mats.floorHall  = inter;
+    mats.floorInner = cer;
+    mats.wood       = pbr('wood', {ns:1.0, color:0xd8c8ba});
+    mats.woodDark   = pbr('wood', {ns:1.0, color:0xb9a894});
+    mats.woodFurn   = pbr('wood', {ns:1.0, color:0xd8c3ab});
+    mats.woodFurn.map.repeat.set(2,2);
+    mats.woodFurn.normalMap.repeat.set(2,2);
+    mats.woodFurn.roughnessMap.repeat.set(2,2);
+    mats.plaster    = pbr('plaster', {ns:1.0, color:0xcbb4a3});
+    mats.plasterLt  = pbr('plaster', {ns:1.0, color:0xe0cbb8});
+    mats.zellige    = pbr('tile', {ns:1.2});
+    mats.zellige.map.repeat.set(3,3);
+    mats.zellige.normalMap.repeat.set(3,3);
+    mats.zellige.roughnessMap.repeat.set(3,3);
+    mats.brass      = pbr('metal', {metal:1, ns:0.6, color:0xd9a35e, env:2.0});
+    mats.sofa       = pbr('fabric', {ns:1.0, color:0x8a6248});
+    mats.sofa.map.repeat.set(3,3);
+    mats.sofa.normalMap.repeat.set(3,3);
+    mats.sofa.roughnessMap.repeat.set(3,3);
+    mats.steel      = M({color:0x1b1b1b, metalness:.75, roughness:.42});
     mats.fabric     = M({color:0x7a563c, roughness:.9});
     mats.cream      = M({color:0xe6d6bd, roughness:.55});
-    mats.glass      = M({color:0xdfe6e6, metalness:.35, roughness:.04, transparent:true, opacity:.17, side:THREE.DoubleSide, envMapIntensity:2.4});
-    mats.poly       = M({color:0xf6f1e4, roughness:.35, transparent:true, opacity:.55, emissive:0xffe9c8, emissiveIntensity:.18, side:THREE.DoubleSide});
+    mats.glass      = M({color:0xdfe6e6, metalness:.35, roughness:.04, transparent:true, opacity:.15, side:THREE.DoubleSide, envMapIntensity:2.4});
+    mats.poly       = M({color:0xf6f1e4, roughness:.35, transparent:true, opacity:.5, emissive:0xffe9c8, emissiveIntensity:.2, side:THREE.DoubleSide});
     mats.warm       = M({color:0xffd9a0, emissive:0xffb96a, emissiveIntensity:2.6, roughness:.4});
     mats.warmSoft   = M({color:0xffe6c4, emissive:0xffcf9a, emissiveIntensity:1.2, roughness:.5});
     mats.dark       = M({color:0x120d0a, roughness:.9});
-    mats.asphalt    = M({map:setRep(TEX.asphalt(), 18, 18), roughness:.98});
-    mats.shadow     = new THREE.MeshBasicMaterial({map:TEX.shadow(), transparent:true, opacity:.55, depthWrite:false});
+    mats.asphalt    = pbr('paving', {ns:1.0, color:0x4a4642});
+    mats.asphalt.map.repeat.set(20,20);
+    mats.asphalt.normalMap.repeat.set(20,20);
+    mats.asphalt.roughnessMap.repeat.set(20,20);
+    mats.shadow     = new THREE.MeshBasicMaterial({map:TEX.shadow(), transparent:true, opacity:.45, depthWrite:false});
     const scrT = TEX.screen();
     mats.screen     = M({map:scrT, emissive:0xffffff, emissiveMap:scrT, emissiveIntensity:.95, roughness:.35, color:0x000000});
     mats.logo       = new THREE.MeshBasicMaterial({map:TEX.logo(), transparent:true, opacity:.9, depthWrite:false});
@@ -83,6 +119,7 @@ const SCENE = (function(){
   function box(w,h,d,mat,x,y,z,ry,cut){
     const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
     m.position.set(x,y,z); if(ry) m.rotation.y = ry;
+    m.castShadow = true; m.receiveShadow = true;
     (cut?addCut(m):root.add(m));
     return m;
   }
@@ -107,13 +144,13 @@ const SCENE = (function(){
       const cx = ax+ux*(t0+len/2), cz = az+uz*(t0+len/2), cy=(y0+y1)/2;
       const isUp = y0 >= CUT_Y-0.001;
       const m = box(w.t, y1-y0, len, mat, cx, cy, cz, ang, isUp);
-      scaleUV(m, len/1.2, (y1-y0)/1.2);
+      scaleUV(m, len/2.4, (y1-y0)/2.4);
       if(!isUp && y1 > CUT_Y && y0 < CUT_Y){   // split a wall that crosses the cut line
         m.scale.y = 1; m.geometry.dispose();
         m.geometry = new THREE.BoxGeometry(w.t, CUT_Y-y0, len);
         m.position.y = (y0+CUT_Y)/2;
         const up = box(w.t, y1-CUT_Y, len, mat, cx, (CUT_Y+y1)/2, cz, ang, true);
-        scaleUV(up, len/1.2, (y1-CUT_Y)/1.2);
+        scaleUV(up, len/2.4, (y1-CUT_Y)/2.4);
         return;
       }
     };
@@ -183,6 +220,7 @@ const SCENE = (function(){
       d.updateMatrix(); im.setMatrixAt(i, d.matrix);
     });
     im.instanceMatrix.needsUpdate = true;
+    im.castShadow = true; im.receiveShadow = true;
     root.add(im);
     return im;
   }
@@ -199,7 +237,7 @@ const SCENE = (function(){
 
     // hall floor
     const fh = new THREE.Mesh(new THREE.PlaneGeometry(HALL.x1-HALL.x0, HALL.z1-HALL.z0), mats.floorHall);
-    fh.rotation.x = -Math.PI/2; fh.position.set((HALL.x0+HALL.x1)/2, 0, (HALL.z0+HALL.z1)/2); root.add(fh);
+    fh.rotation.x = -Math.PI/2; fh.position.set((HALL.x0+HALL.x1)/2, 0, (HALL.z0+HALL.z1)/2); fh.receiveShadow = true; root.add(fh);
     // two red lines on the interlock
     [1.55, 4.05].forEach(x=>{
       const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, HALL.z1-0.3), new THREE.MeshStandardMaterial({color:0x8d3a2c, roughness:.85}));
@@ -207,7 +245,7 @@ const SCENE = (function(){
     });
     // inner floor
     const fi = new THREE.Mesh(new THREE.PlaneGeometry(INNER.x1-INNER.x0, INNER.z1-INNER.z0), mats.floorInner);
-    fi.rotation.x = -Math.PI/2; fi.position.set((INNER.x0+INNER.x1)/2, 0.005, (INNER.z0+INNER.z1)/2); root.add(fi);
+    fi.rotation.x = -Math.PI/2; fi.position.set((INNER.x0+INNER.x1)/2, 0.005, (INNER.z0+INNER.z1)/2); fi.receiveShadow = true; root.add(fi);
 
     // walls
     PLAN.walls.forEach(wall);
@@ -350,15 +388,23 @@ const SCENE = (function(){
     }
 
     // ---------- lights ----------
-    scene.add(new THREE.AmbientLight(0x6b4a34, 0.45));
-    scene.add(new THREE.HemisphereLight(0xffe3c2, 0x33241a, 0.95));
-    const dir = new THREE.DirectionalLight(0xffd3a2, 0.7); dir.position.set(8,14,4); scene.add(dir);
+    scene.add(new THREE.AmbientLight(0x8a6a52, 0.62));
+    scene.add(new THREE.HemisphereLight(0xffe8cc, 0x3a2a20, 1.15));
+    const dir = new THREE.DirectionalLight(0xffd3a2, 0.85);
+    dir.position.set(9,13,4); dir.castShadow = true;
+    dir.shadow.mapSize.set(1024,1024);
+    dir.shadow.camera.left=-16; dir.shadow.camera.right=16;
+    dir.shadow.camera.top=26; dir.shadow.camera.bottom=-26;
+    dir.shadow.camera.near=1; dir.shadow.camera.far=48;
+    dir.shadow.bias = -0.0004; dir.shadow.normalBias = 0.03;
+    scene.add(dir); scene.add(dir.target);
+    dir.target.position.set(6,0,11);
     const pl = (x,y,z,i,dist,col)=>{
       const p = new THREE.PointLight(col||0xffb877, i, dist, 2);
       p.position.set(x,y,z); scene.add(p);
     };
-    pl(3.5,3.2,5.0, 40, 20); pl(3.5,3.2,14.0, 40, 20);
-    pl(10.2,3.1,14.5, 30, 17);
+    pl(3.5,3.2,5.0, 52, 22); pl(3.5,3.2,14.0, 52, 22);
+    pl(10.2,3.1,14.5, 40, 18);
     pl(6.6,2.4,18.0, 12, 8, 0xffa860);
   }
 
@@ -368,19 +414,25 @@ const SCENE = (function(){
     renderer.setPixelRatio(dpr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.14;
+    renderer.toneMappingExposure = 1.32;
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0d0907);
-    scene.fog = new THREE.Fog(0x0d0907, 26, 62);
+    scene.background = new THREE.Color(0x1a1310);
+    scene.fog = new THREE.Fog(0x1a1310, 26, 62);
+    renderer.setClearColor(0x1a1310, 1);
     camera = new THREE.PerspectiveCamera(55, 1, 0.05, 260);
     camera.position.set(3.5, 70, 10.5);
 
     buildMaterials();
     try{
       const pmrem = new THREE.PMREMGenerator(renderer);
-      scene.environment = pmrem.fromEquirectangular(TEX.env()).texture;
-      scene.environmentIntensity = 0.75;
+      const eq = TL.load('tex/env.jpg');
+      eq.mapping = THREE.EquirectangularReflectionMapping;
+      eq.colorSpace = THREE.SRGBColorSpace;
+      scene.environment = pmrem.fromEquirectangular(eq).texture;
+      scene.environmentIntensity = 0.9;
     }catch(e){ /* lighting works without IBL */ }
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     build();
 

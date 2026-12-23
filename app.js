@@ -110,6 +110,7 @@
   function usePosters(reason){
     if(posterMode) return;
     posterMode = true;
+    updateModeLabel();
     if(watchdog) { clearTimeout(watchdog); watchdog=null; }
     $('#posters').classList.add('on');
     $('#fallback').classList.remove('on');
@@ -139,6 +140,17 @@
     for(let i=0;i<stopP.length;i++){ const d=Math.abs(p-stopP[i]); if(d<bd){bd=d;best=i;} }
     if(p < stopP[0]*0.55) best = 0;
     return best;
+  }
+
+  function updateModeLabel(){
+    const b = $('#mode'); if(!b) return;
+    b.textContent = posterMode ? (lang==='ar'?'المشهد':'Scene') : (lang==='ar'?'الصور':'Images');
+  }
+
+  function verifyShown(){
+    glVerified = true;
+    if(watchdog){ clearTimeout(watchdog); watchdog=null; }
+    if(!posterMode) $('#posters').classList.remove('on');
   }
 
   function checkFrame(){
@@ -252,9 +264,7 @@
     glCanvas.style.opacity = glVerified ? '1' : '0';
     $('#glow').style.opacity = (glVerified && p>0.06) ? '1':'0';
 
-    if(posterMode){
-      showPoster(activePosterIndex());
-    }
+    if(posterMode || !glVerified){ showPoster(activePosterIndex()); }
     if(glOK && !posterMode){
       const pose = samplePose(p);
       const cam = SCENE.camera;
@@ -264,7 +274,7 @@
       const a = Math.max(0, Math.min(1, (p-0.165)/0.055));
       SCENE.setCut(a);
       SCENE.renderer.render(SCENE.scene, cam);
-      if(!glVerified) checkFrame();
+      if(!firstFrame){ firstFrame = true; requestAnimationFrame(()=> verifyShown()); }
     }
 
     // cards
@@ -351,6 +361,7 @@
     $('#lang').textContent = lang==='ar' ? 'EN' : 'ع';
     buildCards();
     drawSheet();
+    updateModeLabel();
   }
 
   /* ---------------- boot ---------------- */
@@ -369,7 +380,13 @@
     const l0=$('#loading'); if(l0) setTimeout(()=>l0.remove(), 700);
 
     const probe = forceGL ? {ok:true,name:''} : glProbe();
-    if(forceNoGL || !probe.ok || isSoftware(probe.name)){ usePosters(forceNoGL? 'forced' : (!probe.ok? 'no-webgl' : 'software:'+probe.name)); }
+    $('#posters').classList.add('on'); showPoster(0, true);
+    const saved = (function(){ try{ return localStorage.getItem('qz-mode'); }catch(e){ return null; } })();
+    const wantPosters = saved==='posters';
+    const wantScene = saved==='scene';
+    if(wantPosters || forceNoGL){ usePosters(forceNoGL? 'forced' : 'user-choice'); }
+    else if(!probe.ok){ usePosters('no-webgl'); }
+    else if(isSoftware(probe.name) && !wantScene){ usePosters('software:'+probe.name); }
     else {
       // build after the first paint so the sheet is on screen immediately
       requestAnimationFrame(()=> setTimeout(()=>{
@@ -379,7 +396,7 @@
           SCENE.resize(W,H);
           glCanvas.addEventListener('webglcontextlost', ()=>{ usePosters('context-lost'); }, false);
         }catch(e){ glOK=false; usePosters('init: '+(e&&e.message)); }
-        watchdog = setTimeout(()=>{ if(!glVerified) usePosters('timeout'); }, 1500);
+        watchdog = setTimeout(()=>{ if(!firstFrame) usePosters('timeout'); }, 4000);
       }, 60));
     }
     $('#loading').classList.add('off');
@@ -388,6 +405,13 @@
     addEventListener('resize', ()=>{ layout(); }, {passive:true});
     addEventListener('orientationchange', ()=> setTimeout(layout, 220));
     $('#lang').addEventListener('click', ()=> applyLang(lang==='ar'?'en':'ar'));
+    $('#mode').addEventListener('click', ()=>{
+      try{ localStorage.setItem('qz-mode', posterMode? 'scene':'posters'); }catch(e){}
+      if(posterMode){ location.reload(); }
+      else { usePosters('user-choice'); }
+      updateModeLabel();
+    });
+    updateModeLabel();
     $('#back').addEventListener('click', ()=> scrollTo({top:0, behavior:'smooth'}));
     const rcv = $('#rulercv');
     rcv.style.pointerEvents = 'auto'; rcv.style.cursor = 'pointer';

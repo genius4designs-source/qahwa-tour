@@ -21,11 +21,11 @@ html[lang="en"] body{font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',san
 
 #scroller{width:1px;height:820vh;pointer-events:none}
 
-#stage{position:fixed;inset:0;overflow:hidden;background:
-  radial-gradient(120% 90% at 50% 0%, #241812 0%, #120d0a 70%)}
-#sheet,#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage{position:fixed;inset:0;overflow:hidden;background:#1a1310}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:2;background:#1a1310}
+#sheet{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:3}
 
-#glow{position:absolute;inset:0;pointer-events:none;
+#glow{position:absolute;inset:0;pointer-events:none;z-index:4;
   background:radial-gradient(130% 100% at 50% 45%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%);
   opacity:0;transition:opacity .5s ease}
 
@@ -148,8 +148,9 @@ html[lang="en"] body{font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',san
 @keyframes sp{to{transform:rotate(360deg)}}
 
 @media (max-width:640px){
-  #topbar{padding:10px 18px}
-  #topbar .mark{font-size:17px;padding-inline-end:2px}
+  #topbar{padding:8px 22px}
+  #topbar .brand{max-width:calc(100vw - 140px);flex:0 1 auto}
+  #topbar .mark{font-size:16px;padding-inline-end:8px;overflow:visible}
   #topbar .sub{display:none}
   .card{inset-inline:12px;width:auto;bottom:88px;padding:13px 14px 12px;border-radius:14px}
   .card h2{font-size:16px;margin-bottom:6px}
@@ -165,7 +166,7 @@ html[lang="en"] body{font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',san
 }
 
 /* ---------- poster fallback ---------- */
-#posters{position:absolute;inset:0;display:none;background:#140f0c}
+#posters{position:absolute;inset:0;display:none;background:#1a1310;z-index:1;pointer-events:none}
 #posters.on{display:block}
 #posters img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
   opacity:0;transition:opacity .6s ease;will-change:opacity}
