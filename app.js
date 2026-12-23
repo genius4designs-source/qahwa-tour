@@ -26,7 +26,7 @@
   const PI = Math.PI;
   const STOP_POSES = [
     {id:'entry',  pos:[15.30,1.60,11.15], tgt:[10.40,1.35,12.00], fov:60},
-    {id:'buffet', pos:[10.10,1.60,17.70], tgt:[9.00,1.05,20.70], fov:76},
+    {id:'buffet', pos:[10.15,1.55,18.15], tgt:[8.85,1.15,20.70], fov:72},
     {id:'wc',     pos:[10.85,1.58,17.45], tgt:[10.90,1.15,20.30], fov:72},
     {id:'kiosk',  pos:[9.55,1.66,18.15],  tgt:[7.20,1.05,18.65], fov:70},
     {id:'hall',   pos:[4.95,1.68,17.40],  tgt:[2.90,1.05,9.00],  fov:58},
@@ -120,7 +120,7 @@
     $('#fallback').classList.remove('on');
     glCanvas.style.display='none';
     try{ if(SCENE.renderer) SCENE.renderer.dispose(); }catch(e){}
-    if(reason) console.warn('poster fallback:', reason);
+    if(reason){ console.warn('poster fallback:', reason); try{ diag('POSTERS: '+reason); }catch(e){} }
     showPoster(0, true);
   }
   function showPoster(i, instant){
@@ -151,10 +151,55 @@
     b.textContent = posterMode ? (lang==='ar'?'المشهد':'Scene') : (lang==='ar'?'الصور':'Images');
   }
 
+  /* ---- diagnostics: everything goes to the console and to window.__qz ---- */
+  const DIAG = [];
+  function diag(s){
+    DIAG.push(s); if(DIAG.length>40) DIAG.shift();
+    try{ window.__qz = DIAG.join(' | '); }catch(e){}
+    try{ console.log('[qz] '+s); }catch(e){}
+    if(qs.has('diag')){ try{ document.title = 'QZ: ' + DIAG.slice(-3).join(' | '); }catch(e){} }
+  }
+  /* ---- one-shot probe: does the renderer really draw geometry? ---- */
+  function sampleFrame(gl){
+    if(qs.has('faultblank')) return 0;                 // test hook: pretend the GPU drew nothing
+    const W2 = gl.drawingBufferWidth, H2 = gl.drawingBufferHeight;
+    if(!W2 || !H2) return 0;
+    const bw = Math.min(64,W2), bh = Math.min(64,H2), buf = new Uint8Array(bw*bh*4);
+    let mx = 0;
+    for(const [fx,fy] of [[0.5,0.5],[0.35,0.45],[0.65,0.45],[0.5,0.62],[0.45,0.35],[0.6,0.55]]){
+      const x = Math.max(0, Math.min(W2-bw, Math.floor(W2*fx-bw/2)));
+      const y = Math.max(0, Math.min(H2-bh, Math.floor(H2*fy-bh/2)));
+      gl.readPixels(x, y, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      for(let i=0;i<buf.length;i+=4) mx = Math.max(mx, buf[i]+buf[i+1]+buf[i+2]);
+      if(mx > 60) break;
+    }
+    return mx;
+  }
+  let probeTries = 0;
   function verifyShown(){
-    glVerified = true;
-    if(watchdog){ clearTimeout(watchdog); watchdog=null; }
-    if(!posterMode) $('#posters').classList.remove('on');
+    let ok = false, maxv = 0;
+    try{
+      const cam = SCENE.camera, gl = SCENE.renderer.getContext();
+      const sp = cam.position.clone(), sq = cam.quaternion.clone(), sf = cam.fov;
+      // render one interior frame the scene must be able to draw, then put the camera back
+      cam.position.set(4.95,1.68,17.40); cam.lookAt(2.90,1.05,9.00);
+      cam.fov = 58; cam.updateProjectionMatrix();
+      SCENE.renderer.render(SCENE.scene, cam);
+      maxv = sampleFrame(gl);
+      cam.position.copy(sp); cam.quaternion.copy(sq); cam.fov = sf; cam.updateProjectionMatrix();
+      ok = maxv > 45;
+    }catch(e){ diag('probe-error: ' + (e&&e.message)); ok = false; }
+    probeTries++;
+    diag('probe#'+probeTries+' maxv='+maxv+' ok='+ok);
+    if(ok){
+      glVerified = true;
+      if(watchdog){ clearTimeout(watchdog); watchdog=null; }
+      if(!posterMode) $('#posters').classList.remove('on');
+    } else if(probeTries < 4){
+      setTimeout(()=>{ if(!posterMode) requestAnimationFrame(()=>verifyShown()); }, 400);
+    } else {
+      usePosters('blank-frame (renderer drew nothing)');
+    }
   }
 
   function checkFrame(){
@@ -206,6 +251,17 @@
       cards.push(el);
     });
   }
+
+  window.addEventListener('error', (ev)=>{
+    const msg = (ev && ev.message) || 'unknown';
+    diag('js-error: ' + msg);
+    try{ usePosters('js-error: ' + msg); }catch(e){}
+  });
+  window.addEventListener('unhandledrejection', (ev)=>{
+    const msg = (ev && ev.reason && (ev.reason.message||ev.reason)) || 'unknown';
+    diag('promise-error: ' + msg);
+    try{ usePosters('promise-error: ' + msg); }catch(e){}
+  });
 
   function glProbe(){
     try{
@@ -270,15 +326,24 @@
 
     if(posterMode || !glVerified){ showPoster(activePosterIndex()); }
     if(glOK && !posterMode){
-      const pose = samplePose(p);
-      const cam = SCENE.camera;
-      cam.position.set(pose.pos[0],pose.pos[1],pose.pos[2]);
-      cam.lookAt(pose.tgt[0],pose.tgt[1],pose.tgt[2]);
-      if(Math.abs(cam.fov-pose.fov)>0.01){ cam.fov = pose.fov; cam.updateProjectionMatrix(); }
-      const a = Math.max(0, Math.min(1, (p-0.165)/0.055));
-      SCENE.setCut(a);
-      SCENE.renderer.render(SCENE.scene, cam);
-      if(!firstFrame){ firstFrame = true; requestAnimationFrame(()=> verifyShown()); }
+      try{
+        const pose = samplePose(p);
+        const cam = SCENE.camera;
+        const okPose = pose && pose.pos.every(Number.isFinite) && pose.tgt.every(Number.isFinite) && Number.isFinite(pose.fov);
+        if(!okPose){ diag('bad-pose: '+JSON.stringify(pose)); usePosters('bad-pose'); }
+        else {
+          cam.position.set(pose.pos[0],pose.pos[1],pose.pos[2]);
+          cam.lookAt(pose.tgt[0],pose.tgt[1],pose.tgt[2]);
+          if(Math.abs(cam.fov-pose.fov)>0.01){ cam.fov = pose.fov; cam.updateProjectionMatrix(); }
+          const a = Math.max(0, Math.min(1, (p-0.165)/0.055));
+          SCENE.setCut(a);
+          SCENE.renderer.render(SCENE.scene, cam);
+          if(!firstFrame){ firstFrame = true; requestAnimationFrame(()=> verifyShown()); }
+        }
+      }catch(err){
+        diag('render-error: ' + (err && err.message));
+        usePosters('render-error: ' + (err && err.message));
+      }
     }
 
     // cards
@@ -397,10 +462,17 @@
         try{
           SCENE.init(glCanvas);
           glOK = true;
+          try{
+            const g2 = SCENE.renderer.getContext();
+            const dbg = g2.getExtension('WEBGL_debug_renderer_info');
+            diag('gl ' + g2.getParameter(g2.VERSION) + ' | ' + (dbg? g2.getParameter(dbg.UNMASKED_RENDERER_WEBGL):'?') +
+                 ' | viewport ' + innerWidth + 'x' + innerHeight + ' dpr ' + (devicePixelRatio||1) +
+                 ' | buffer ' + g2.drawingBufferWidth + 'x' + g2.drawingBufferHeight);
+          }catch(e){ diag('gl-info-error: '+(e&&e.message)); }
           SCENE.resize(W,H);
           glCanvas.addEventListener('webglcontextlost', ()=>{ usePosters('context-lost'); }, false);
-        }catch(e){ glOK=false; usePosters('init: '+(e&&e.message)); }
-        watchdog = setTimeout(()=>{ if(!firstFrame) usePosters('timeout'); }, 4000);
+        }catch(e){ glOK=false; document.title='ERR '+(e&&e.message)+' @ '+(e&&e.stack||'').split('\n')[1]; usePosters('init: '+(e&&e.message)); }
+        watchdog = setTimeout(()=>{ if(!firstFrame && !qs.has('nowatch')) usePosters('timeout'); }, 4000);
       }, 60));
     }
     $('#loading').classList.add('off');

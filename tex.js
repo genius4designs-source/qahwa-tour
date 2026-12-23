@@ -284,5 +284,71 @@ const TEX = (function(){
     t.mapping=THREE.EquirectangularReflectionMapping; t.colorSpace=THREE.SRGBColorSpace;
     return t;
   };
+  /* ---------- menu board / screen content ---------- */
+  T.menu = function(){
+    const W=1024,H=576, c=cv(W,H), x=c.getContext('2d');
+    const g=x.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#241610'); g.addColorStop(1,'#160e09');
+    x.fillStyle=g; x.fillRect(0,0,W,H);
+    x.strokeStyle='rgba(214,168,104,.75)'; x.lineWidth=6; x.strokeRect(22,22,W-44,H-44);
+    x.strokeStyle='rgba(214,168,104,.35)'; x.lineWidth=2; x.strokeRect(38,38,W-76,H-76);
+    x.textAlign='center'; x.textBaseline='middle';
+    x.fillStyle='#efd5ab'; x.font='700 78px "Aref Ruqaa", serif';
+    x.fillText('قهوة زمان', W/2, 116);
+    x.strokeStyle='rgba(214,168,104,.45)'; x.lineWidth=2;
+    x.beginPath(); x.moveTo(250,168); x.lineTo(W-250,168); x.stroke();
+    const rows=[['قهوة تركي','٢٥'],['إسبريسو','٣٠'],['شاي بالنعناع','١٥'],['شيشة','٤٠'],['كرواسون','٣٥']];
+    x.font='400 46px "IBM Plex Sans Arabic", sans-serif';
+    rows.forEach((r,i)=>{
+      const y=232+i*62;
+      x.textAlign='right'; x.fillStyle='#e8d3b0'; x.fillText(r[0], W/2+140, y);
+      x.textAlign='left';  x.fillStyle='#d6a868'; x.fillText(r[1], W/2-140, y);
+      x.strokeStyle='rgba(232,211,176,.13)'; x.lineWidth=1;
+      x.beginPath(); x.moveTo(W/2-160,y+28); x.lineTo(W/2+180,y+28); x.stroke();
+    });
+    const tt=new THREE.CanvasTexture(c); tt.colorSpace=THREE.SRGBColorSpace; return tt;
+  };
+
+  /* ---------- night street seen through the glass ---------- */
+  T.street = function(){
+    const W=1024,H=512, c=cv(W,H), x=c.getContext('2d'), r=rnd(97);
+    const g=x.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#0d0a10'); g.addColorStop(.35,'#1a1418');
+    g.addColorStop(.66,'#2e2018'); g.addColorStop(1,'#0c0806');
+    x.fillStyle=g; x.fillRect(0,0,W,H);
+    // far buildings
+    for(let i=0;i<16;i++){
+      const bw=40+r()*90, bh=90+r()*190, bx=i*66-20, by=H*0.62-bh;
+      x.fillStyle='rgba(22,17,16,'+(0.75+r()*0.2)+')';
+      x.fillRect(bx,by,bw,bh);
+      for(let wy=by+12; wy<by+bh-10; wy+=18){
+        for(let wx=bx+8; wx<bx+bw-10; wx+=16){
+          if(r()<0.34){
+            x.fillStyle='rgba('+(230+r()*25)+','+(180+r()*40)+','+(110+r()*50)+','+(0.35+r()*0.5)+')';
+            x.fillRect(wx,wy,7,9);
+          }
+        }
+      }
+    }
+    // near wall + lit shop window
+    x.fillStyle='rgba(30,23,20,.95)'; x.fillRect(0,H*0.66,W,H*0.34);
+    x.fillStyle='rgba(255,196,124,.30)'; x.fillRect(W*0.08,H*0.68,W*0.26,H*0.20);
+    x.fillStyle='rgba(255,206,140,.55)'; x.fillRect(W*0.70,H*0.70,W*0.18,H*0.14);
+    // street lamps
+    for(let i=0;i<4;i++){
+      const lx=120+i*250, ly=H*0.58;
+      const rg2=x.createRadialGradient(lx,ly,4,lx,ly,120);
+      rg2.addColorStop(0,'rgba(255,214,150,.85)'); rg2.addColorStop(.4,'rgba(255,186,110,.28)'); rg2.addColorStop(1,'rgba(255,180,100,0)');
+      x.fillStyle=rg2; x.beginPath(); x.arc(lx,ly,120,0,7); x.fill();
+      x.fillStyle='rgba(255,236,200,.95)'; x.beginPath(); x.arc(lx,ly,7,0,7); x.fill();
+    }
+    // wet road reflections
+    for(let i=0;i<60;i++){
+      const rx=r()*W, ry=H*0.82+r()*H*0.16;
+      x.fillStyle='rgba(255,190,120,'+(0.04+r()*0.10)+')';
+      x.fillRect(rx,ry,20+r()*90,2+r()*4);
+    }
+    const tt=new THREE.CanvasTexture(c); tt.colorSpace=THREE.SRGBColorSpace; return tt;
+  };
   return T;
 })();

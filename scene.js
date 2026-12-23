@@ -38,7 +38,7 @@ const SCENE = (function(){
     if(TCACHE[key]) return TCACHE[key];
     const t = TL.load('tex/'+key+'.jpg');
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     if(srgb) t.colorSpace = THREE.SRGBColorSpace;
     TCACHE[key] = t;
     return t;
@@ -90,11 +90,28 @@ const SCENE = (function(){
     mats.barTile.map.repeat.set(8,3);
     mats.barTile.normalMap.repeat.set(8,3);
     mats.barTile.roughnessMap.repeat.set(8,3);
-    mats.glass      = M({color:0xdfe6e6, metalness:.35, roughness:.04, transparent:true, opacity:.15, side:THREE.DoubleSide, envMapIntensity:2.4});
+    mats.glass      = M({color:0xcfd8d6, metalness:.12, roughness:.06, transparent:true, opacity:.10, side:THREE.DoubleSide, envMapIntensity:0.9});
     mats.poly       = M({color:0xf6f1e4, roughness:.35, transparent:true, opacity:.5, emissive:0xffe9c8, emissiveIntensity:.2, side:THREE.DoubleSide});
     mats.warm       = M({color:0xffd9a0, emissive:0xffb96a, emissiveIntensity:2.6, roughness:.4});
     mats.warmSoft   = M({color:0xffe6c4, emissive:0xffcf9a, emissiveIntensity:.7, roughness:.5});
     mats.dark       = M({color:0x120d0a, roughness:.9});
+    /* --- material polish: no tiling seams, stronger bump, varied roughness --- */
+    const mirrorSet = (m)=>{ [m.map,m.normalMap,m.roughnessMap].forEach(t=>{
+      if(t){ t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; } }); };
+    [mats.plaster, mats.plasterLt, mats.zellige, mats.barTile, mats.floorInner].forEach(mirrorSet);
+    [mats.wood, mats.woodDark, mats.woodFurn].forEach(m=>{
+      m.normalScale.set(1.7,1.7); m.envMapIntensity = 1.15; m.roughness = 0.92;
+    });
+    mats.brass.normalScale.set(1.6,1.6); mats.brass.envMapIntensity = 2.8; mats.brass.roughness = 0.55;
+    mats.steel.normalScale = new THREE.Vector2(1.2,1.2);
+    mats.plaster.normalScale.set(0.42,0.42);
+    mats.plasterLt.normalScale.set(0.5,0.5);
+    mats.barTile.normalScale.set(0.6,0.6);
+    mats.sofa.normalScale.set(1.5,1.5);
+    const menuT = TEX.menu(); menuT.colorSpace = THREE.SRGBColorSpace;
+    mats.menu       = new THREE.MeshBasicMaterial({map:menuT});
+    mats.street     = new THREE.MeshBasicMaterial({map:TEX.street(), fog:false});
+    mats.street.map.colorSpace = THREE.SRGBColorSpace;
     mats.asphalt    = pbr('paving', {ns:1.0, color:0x4a4642});
     mats.asphalt.map.repeat.set(20,20);
     mats.asphalt.normalMap.repeat.set(20,20);
@@ -152,6 +169,9 @@ const SCENE = (function(){
         m.position.y = (y0+CUT_Y)/2;
         const up = box(w.t, y1-CUT_Y, len, mat, cx, (CUT_Y+y1)/2, cz, ang, true);
         scaleUV(up, len/2.4, (y1-CUT_Y)/2.4);
+        const uvU = up.geometry.attributes.uv;                 // continue the texture across the cut line
+        for(let i=0;i<uvU.count;i++) uvU.setY(i, uvU.getY(i) + (CUT_Y-y0)/2.4);
+        uvU.needsUpdate = true;
         return;
       }
     };
@@ -195,8 +215,14 @@ const SCENE = (function(){
   function bg(w,h,d,x,y,z){ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g; }
 
   const CHAIR = ()=> mergeGeos([
-    bg(.44,.05,.44, 0,.45,0), bg(.44,.44,.055, 0,.68,-.2),
-    bg(.40,.075,.40, 0,.40,0),
+    bg(.44,.045,.44, 0,.45,0),                       // seat
+    bg(.44,.07,.42, 0,.405,0),                       // apron under the seat
+    bg(.045,.50,.045, -.19,.70,-.195),               // back posts
+    bg(.045,.50,.045, .19,.70,-.195),
+    bg(.415,.055,.05, 0,.925,-.195),                 // top rail
+    bg(.395,.042,.045, 0,.80,-.195),                 // slats
+    bg(.395,.042,.045, 0,.69,-.195),
+    bg(.395,.042,.045, 0,.58,-.195),
     bg(.045,.45,.045, -.185,.225,-.185), bg(.045,.45,.045, .185,.225,-.185),
     bg(.045,.45,.045, -.185,.225,.185), bg(.045,.45,.045, .185,.225,.185),
     bg(.36,.03,.03, 0,.16,-.185), bg(.36,.03,.03, 0,.16,.185)
@@ -242,6 +268,14 @@ const SCENE = (function(){
     const asph = new THREE.Mesh(new THREE.PlaneGeometry(90,90), mats.asphalt);
     asph.rotation.x = -Math.PI/2; asph.position.set(6, -0.04, 10); root.add(asph);
 
+    // night street seen through the glass (unlit, so it always reads)
+    const stE = new THREE.Mesh(new THREE.PlaneGeometry(52,10), mats.street);
+    stE.rotation.y = -Math.PI/2; stE.position.set(17.0, 3.4, 11.0); root.add(stE);
+    const stW = new THREE.Mesh(new THREE.PlaneGeometry(52,10), mats.street);
+    stW.rotation.y = Math.PI/2; stW.position.set(-11.0, 3.4, 11.0); root.add(stW);
+    const stN = new THREE.Mesh(new THREE.PlaneGeometry(44,10), mats.street);
+    stN.position.set(3.5, 3.4, -11.0); root.add(stN);
+
     // hall floor
     const fh = new THREE.Mesh(new THREE.PlaneGeometry(HALL.x1-HALL.x0, HALL.z1-HALL.z0), mats.floorHall);
     fh.rotation.x = -Math.PI/2; fh.position.set((HALL.x0+HALL.x1)/2, 0, (HALL.z0+HALL.z1)/2); fh.receiveShadow = true; root.add(fh);
@@ -284,10 +318,17 @@ const SCENE = (function(){
     const ceil = new THREE.Mesh(new THREE.BoxGeometry(6.6,.1,12.2), mats.plaster);
     ceil.position.set(10.23,3.62,15.0); addCut(ceil);
 
-    // closed timber door in the back opening
-    box(1.18,2.3,0.07, mats.woodDark, 5.675, 1.15, 20.93);
-    box(0.05,0.05,0.12, mats.brass, 5.12, 1.05, 20.88);
-    box(1.24,0.06,0.10, mats.woodDark, 5.675, 2.33, 20.93);
+    // closed timber door in the back opening: casing, leaf, brass lever
+    box(1.32,0.10,0.16, mats.wood, 5.675, 2.37, 20.90);            // head casing
+    box(0.09,2.34,0.16, mats.wood, 5.045, 1.17, 20.90);            // jamb
+    box(0.09,2.34,0.16, mats.wood, 6.305, 1.17, 20.90);            // jamb
+    box(1.18,2.30,0.06, mats.woodFurn, 5.675, 1.15, 20.955);       // leaf
+    box(0.95,0.52,0.02, mats.woodDark, 5.675, 1.62, 20.925);       // upper panel
+    box(0.95,0.52,0.02, mats.woodDark, 5.675, 0.72, 20.925);       // lower panel
+    box(0.10,0.10,0.09, mats.brass, 6.13, 1.06, 20.90);            // rose
+    const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.14,10), mats.brass);
+    lever.rotation.z = Math.PI/2; lever.position.set(6.06,1.06,20.86); lever.castShadow=true; root.add(lever);
+    box(0.03,0.10,0.03, mats.brass, 5.16, 1.06, 20.90);            // hinge side plate
 
     // screen on the north wall
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8), mats.screen);
@@ -326,6 +367,12 @@ const SCENE = (function(){
     // contact shadows under groups
     const sh=[];
     sofas.forEach(s=>sh.push({x:s.x+(s.x<3.5?0.45:-0.45), z:s.z, y:0.015}));
+    // soft contact shadow under every table so nothing floats
+    const tshGeo = new THREE.PlaneGeometry(1.45,1.45);
+    const tsh = new THREE.InstancedMesh(tshGeo, mats.shadow, tables.length);
+    const d3t = new THREE.Object3D();
+    tables.forEach((t2,i)=>{ d3t.position.set(t2.x,0.011,t2.z); d3t.rotation.set(-PI/2,0,0); d3t.updateMatrix(); tsh.setMatrixAt(i,d3t.matrix); });
+    tsh.instanceMatrix.needsUpdate=true; root.add(tsh);
     const shGeo = new THREE.PlaneGeometry(2.1,2.2);
     const shm = new THREE.InstancedMesh(shGeo, mats.shadow, sh.length);
     const d3 = new THREE.Object3D();
@@ -391,8 +438,19 @@ const SCENE = (function(){
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.032,0.085,10), mats.cream);
       c.position.set(8.55+i*0.09, 1.11, 20.36); c.castShadow=true; root.add(c);
     }
-    box(0.80,0.55,0.03, mats.cream, 9.30, 2.30, 20.83);
-    box(0.62,0.40,0.02, mats.dark, 9.30, 2.30, 20.81);
+    box(0.86,0.60,0.04, mats.woodDark, 9.30, 2.30, 20.85);          // menu frame
+    const mn = new THREE.Mesh(new THREE.PlaneGeometry(0.78,0.52), mats.menu);
+    mn.rotation.y = Math.PI; mn.position.set(9.30, 2.30, 20.82); root.add(mn);
+    // shelves with stock behind the counter
+    for(const sy of [1.52, 1.92]){
+      box(1.45,0.035,0.24, mats.woodDark, 8.45, sy, 20.86);
+      for(let i=0;i<6;i++){
+        const h = 0.10+Math.random()*0.13;
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.046,h,9), i%2? mats.brass : mats.cream);
+        jar.position.set(7.92+i*0.22, sy+0.02+h/2, 20.86); jar.castShadow=true; root.add(jar);
+      }
+    }
+    box(1.45,0.035,0.24, mats.woodDark, 8.45, 1.52, 20.86);
     box(0.35,1.5,3.0, mats.woodDark, 11.15, 0.75, 19.6);   // shelving
     // WC fixtures
     box(0.36,0.42,0.6, mats.cream, 11.2, 0.21, 20.4);
@@ -428,7 +486,8 @@ const SCENE = (function(){
     scene.add(new THREE.HemisphereLight(0xffe8cc, 0x3a2a20, 1.15));
     const dir = new THREE.DirectionalLight(0xffd3a2, 0.85);
     dir.position.set(9,13,4); dir.castShadow = true;
-    dir.shadow.mapSize.set(1024,1024);
+    const lowEnd = (innerWidth<760) || /mali|adreno 5|powervr/i.test('');
+    dir.shadow.mapSize.set(lowEnd?512:1024, lowEnd?512:1024);
     dir.shadow.camera.left=-16; dir.shadow.camera.right=16;
     dir.shadow.camera.top=26; dir.shadow.camera.bottom=-26;
     dir.shadow.camera.near=1; dir.shadow.camera.far=48;
@@ -446,7 +505,7 @@ const SCENE = (function(){
 
   function init(canvas){
     const dpr = Math.min(devicePixelRatio||1, innerWidth<760 ? 1.3 : 1.6);
-    renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:dpr<1.5, alpha:false, powerPreference:'high-performance'});
+    renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:dpr<=1.2, alpha:false, powerPreference:'high-performance'});
     renderer.setPixelRatio(dpr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
