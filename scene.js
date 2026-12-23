@@ -314,14 +314,15 @@ const SCENE = (function(){
       const p = new THREE.PointLight(col||0xffb877, i, dist, 2);
       p.position.set(x,y,z); scene.add(p);
     };
-    pl(3.5,3.2,4.5, 34, 17); pl(3.5,3.2,10.5, 34, 17); pl(3.5,3.2,16.5, 34, 17);
-    pl(10.2,3.1,11.5, 26, 15); pl(10.2,3.1,17.5, 26, 15);
-    pl(6.5,2.4,18.0, 10, 7, 0xffa860);
+    pl(3.5,3.2,5.0, 40, 20); pl(3.5,3.2,14.0, 40, 20);
+    pl(10.2,3.1,14.5, 30, 17);
+    pl(6.6,2.4,18.0, 12, 8, 0xffa860);
   }
 
   function init(canvas){
-    renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:true, alpha:false, powerPreference:'high-performance'});
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.8));
+    const dpr = Math.min(devicePixelRatio||1, innerWidth<760 ? 1.3 : 1.6);
+    renderer = new THREE.WebGLRenderer({canvas:canvas, antialias:dpr<1.5, alpha:false, powerPreference:'high-performance'});
+    renderer.setPixelRatio(dpr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
@@ -332,9 +333,14 @@ const SCENE = (function(){
     camera.position.set(3.5, 70, 10.5);
 
     buildMaterials();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromEquirectangular(TEX.env()).texture;
-    scene.environmentIntensity = 0.85;
+    try{
+      const cores = navigator.hardwareConcurrency || 8;
+      if(cores > 4){
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromEquirectangular(TEX.env()).texture;
+        scene.environmentIntensity = 0.85;
+      }
+    }catch(e){ /* lighting works without IBL */ }
 
     build();
 
@@ -364,7 +370,7 @@ const SCENE = (function(){
 
   function setQuality(level){ // 0 low, 1 high
     if(!renderer) return;
-    renderer.setPixelRatio(level? Math.min(devicePixelRatio||1,1.8) : 1);
+    renderer.setPixelRatio(level? Math.min(devicePixelRatio||1,1.6) : 1);
     if(level===0){ scene.environmentIntensity = 0.3; }
   }
 

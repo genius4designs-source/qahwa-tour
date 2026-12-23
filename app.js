@@ -14,6 +14,12 @@
   let lastLang = null;
   let cards = [];
   let frame=0, fpsAcc=0, fpsN=0, lowDone=false;
+  let lastT=performance.now();
+  let posterMode=false, posterIdx=-1, posterLayer=0, firstFrame=false, watchdog=null;
+  const POSTERS = ['posters/s1.jpg','posters/s2.jpg','posters/s3.jpg','posters/s4.jpg',
+                   'posters/s5.jpg','posters/s6.jpg','posters/s7.jpg','posters/s8.jpg'];
+  const forceNoGL = qs.has('nowebgl');
+  const bare = qs.has('bare');
 
   /* ---------------- poses ---------------- */
   const PI = Math.PI;
@@ -98,6 +104,41 @@
   }
   function cameraAspect(){ return W/Math.max(1,H); }
 
+  /* ---------------- poster fallback ---------------- */
+  function usePosters(reason){
+    if(posterMode) return;
+    posterMode = true;
+    if(watchdog) { clearTimeout(watchdog); watchdog=null; }
+    $('#posters').classList.add('on');
+    $('#fallback').classList.remove('on');
+    glCanvas.style.display='none';
+    try{ if(SCENE.renderer) SCENE.renderer.dispose(); }catch(e){}
+    if(reason) console.warn('poster fallback:', reason);
+    showPoster(0, true);
+  }
+  function showPoster(i, instant){
+    if(i===posterIdx && !instant) return;
+    posterIdx = i;
+    const next = posterLayer===0 ? $('#pb') : $('#pa');
+    const cur  = posterLayer===0 ? $('#pa') : $('#pb');
+    const img = new Image();
+    img.onload = ()=>{
+      next.src = POSTERS[i];
+      next.classList.add('show');
+      cur.classList.remove('show');
+      posterLayer = 1-posterLayer;
+    };
+    img.onerror = ()=>{ next.src = POSTERS[i]; next.classList.add('show'); cur.classList.remove('show'); posterLayer = 1-posterLayer; };
+    img.src = POSTERS[i];
+    if(instant){ next.classList.add('show'); }
+  }
+  function activePosterIndex(){
+    let best=0, bd=9;
+    for(let i=0;i<stopP.length;i++){ const d=Math.abs(p-stopP[i]); if(d<bd){bd=d;best=i;} }
+    if(p < stopP[0]*0.55) best = 0;
+    return best;
+  }
+
   /* ---------------- cards ---------------- */
   function buildCards(){
     const host = $('#cards');
@@ -119,6 +160,16 @@
     });
   }
 
+  function hasWebGL(){
+    try{
+      const c=document.createElement('canvas');
+      const gl=c.getContext('webgl2')||c.getContext('webgl');
+      if(!gl) return false;
+      const lose = gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
+      return true;
+    }catch(e){ return false; }
+  }
+
   /* ---------------- layout ---------------- */
   function layout(){
     DPR = Math.min(devicePixelRatio||1, 2);
@@ -130,7 +181,7 @@
     const rw = rulerCanvas.parentElement.clientWidth||W-32;
     rulerCanvas.width = Math.round(rw*DPR); rulerCanvas.height = Math.round(44*DPR);
     rulerCanvas.style.width = rw+'px'; rulerCanvas.style.height='44px';
-    if(glOK) SCENE.resize(W,H);
+    if(glOK && !posterMode) SCENE.resize(W,H);
     drawSheet();
     updatePlanPose();
     lastLang = lang;
@@ -159,7 +210,10 @@
     glCanvas.style.opacity = (1-so).toFixed(3);
     $('#glow').style.opacity = p>0.06? '1':'0';
 
-    if(glOK){
+    if(posterMode){
+      showPoster(activePosterIndex());
+    }
+    if(glOK && !posterMode){
       const pose = samplePose(p);
       const cam = SCENE.camera;
       cam.position.set(pose.pos[0],pose.pos[1],pose.pos[2]);
@@ -168,6 +222,7 @@
       const a = Math.max(0, Math.min(1, (p-0.165)/0.055));
       SCENE.setCut(a);
       SCENE.renderer.render(SCENE.scene, cam);
+      if(!firstFrame){ firstFrame = true; if(watchdog){ clearTimeout(watchdog); watchdog=null; } }
     }
 
     // cards
@@ -183,6 +238,14 @@
     // ruler
     drawRuler();
     frame++;
+    if(frame>30 && !lowDone && glOK && !posterMode){
+      fpsAcc += 1; fpsN += 1;
+      if(frame%30===0){
+        const fps = 30*1000/(performance.now()-lastT); lastT=performance.now();
+        if(fps<34){ SCENE.setQuality(0); lowDone=true; }
+        if(fpsN>4) lowDone=true;
+      }
+    }
   }
 
   let lastStopIdx = -1;
@@ -216,19 +279,26 @@
     else go();
   }
   function init(){
+    if(bare) document.documentElement.classList.add('bare');
     layout();
     applyLang(lang);
-    try{
-      SCENE.init(glCanvas);
-      glOK = true;
-      SCENE.resize(W,H);
-    }catch(e){
-      glOK = false;
-      $('#fallback').classList.add('on');
-      glCanvas.style.display='none';
-      console.warn('webgl off', e && e.message);
-    }
     updatePlanPose();
+    $('#loading').classList.add('off');
+    const l0=$('#loading'); if(l0) setTimeout(()=>l0.remove(), 700);
+
+    if(forceNoGL || !hasWebGL()){ usePosters(forceNoGL? 'forced' : 'no-webgl'); }
+    else {
+      // build after the first paint so the sheet is on screen immediately
+      requestAnimationFrame(()=> setTimeout(()=>{
+        try{
+          SCENE.init(glCanvas);
+          glOK = true;
+          SCENE.resize(W,H);
+          glCanvas.addEventListener('webglcontextlost', ()=>{ usePosters('context-lost'); }, false);
+        }catch(e){ glOK=false; usePosters('init: '+(e&&e.message)); }
+        watchdog = setTimeout(()=>{ if(!firstFrame) usePosters('timeout'); }, 3000);
+      }, 60));
+    }
     $('#loading').classList.add('off');
     setTimeout(()=>{ const l=$('#loading'); if(l&&l.parentNode) l.parentNode.removeChild(l); }, 800);
 

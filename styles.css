@@ -160,3 +160,11 @@ html[lang="en"] body{font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',san
 @media (prefers-reduced-motion:reduce){
   .chev{animation:none}
 }
+
+/* ---------- poster fallback ---------- */
+#posters{position:absolute;inset:0;display:none;background:#140f0c}
+#posters.on{display:block}
+#posters img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+  opacity:0;transition:opacity .6s ease;will-change:opacity}
+#posters img.show{opacity:1}
+html.bare #topbar,html.bare #cards,html.bare #hud,html.bare #hint,html.bare #endcard{display:none!important}
