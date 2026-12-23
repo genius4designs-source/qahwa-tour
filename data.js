@@ -19,10 +19,10 @@ const PLAN = {
 /* wall segments: a->b, thickness, height, material, openings along the wall [t0,t1] */
 PLAN.walls = [
   {a:[0,0],    b:[0,21],    t:.25, h:4.0, m:'wood'},                       // west (wood + polycarbonate band)
-  {a:[0,0],    b:[7,0],     t:.25, h:4.0, m:'wood'},                       // north (screen wall)
-  {a:[7,0],    b:[7,9],     t:.25, h:4.0, m:'wood'},                       // east, north of inner hall
-  {a:[7,9],    b:[7,21],    t:.25, h:4.0, m:'wood', open:[[15.6,17.4]]},   // divider
-  {a:[0,21],   b:[7,21],    t:.25, h:4.0, m:'wood', open:[[5.07,6.28]]},   // south of hall (back door)
+  {a:[0,0],    b:[7,0],     t:.25, h:4.0, m:'woodDark'},                   // north (screen wall)
+  {a:[7,0],    b:[7,9],     t:.25, h:4.0, m:'plaster'},                    // east, north of inner hall
+  {a:[7,9],    b:[7,21],    t:.25, h:4.0, m:'plaster', open:[[15.6,17.4]]},// divider
+  {a:[0,21],   b:[7,21],    t:.25, h:4.0, m:'plaster', open:[[5.07,6.28]]},// south of hall (back door)
   {a:[7,21],   b:[13.46,21],t:.25, h:3.6, m:'plaster'},                    // inner south
   {a:[7,9],    b:[13.46,9], t:.25, h:3.6, m:'plaster'},                    // inner north
   {a:[13.46,9],b:[13.46,21],t:.18, h:2.62, m:'glass', open:[[10.3,12.2],[14.8,16.7]]}, // inner east

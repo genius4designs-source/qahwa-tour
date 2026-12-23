@@ -38,6 +38,7 @@ html[lang="en"] body{font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',san
 }
 #topbar .brand{display:flex;align-items:baseline;gap:12px;min-width:0}
 #topbar .mark{
+  padding-inline-start:10px;
   font-family:'Aref Ruqaa',serif;font-size:clamp(20px,2.4vw,26px);
   color:var(--accent);letter-spacing:.5px;white-space:nowrap;
 }

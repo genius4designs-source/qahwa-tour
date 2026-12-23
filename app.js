@@ -26,13 +26,13 @@
   const PI = Math.PI;
   const STOP_POSES = [
     {id:'entry',  pos:[15.30,1.60,11.15], tgt:[10.40,1.35,12.00], fov:60},
-    {id:'buffet', pos:[10.40,1.62,15.60], tgt:[9.50,1.05,20.00], fov:62},
+    {id:'buffet', pos:[10.10,1.60,17.70], tgt:[9.00,1.05,20.70], fov:76},
     {id:'wc',     pos:[10.85,1.58,17.45], tgt:[10.90,1.15,20.30], fov:72},
     {id:'kiosk',  pos:[9.55,1.66,18.15],  tgt:[7.20,1.05,18.65], fov:70},
     {id:'hall',   pos:[4.95,1.68,17.40],  tgt:[2.90,1.05,9.00],  fov:58},
     {id:'screen', pos:[4.60,1.62,4.60],   tgt:[3.40,1.85,0.30],  fov:55},
     {id:'bar',    pos:[4.55,1.62,16.05],  tgt:[6.90,1.30,18.30], fov:66},
-    {id:'back',   pos:[4.60,1.62,18.20],  tgt:[5.75,1.25,20.90], fov:58}
+    {id:'back',   pos:[3.40,1.62,16.20],  tgt:[5.90,1.20,20.80], fov:62}
   ];
   const K = [];
   const key = (pose, w)=> K.push({pos:pose.pos, tgt:pose.tgt, fov:pose.fov||52, w:w, id:pose.id||null});
@@ -69,7 +69,11 @@
   function smooth(t){ return t<=0?0 : t>=1?1 : t*t*(3-2*t); }
   function lerp(a,b,t){ return a+(b-a)*t; }
 
+  const camQ = qs.get('cam');
+  const DBG = (function(){ if(!camQ) return null; const v=camQ.split(',').map(Number);
+    if(v.length<6) return null; return {pos:[v[0],v[1],v[2]], tgt:[v[3],v[4],v[5]], fov:v[6]||60, p:0}; })();
   function samplePose(pr){
+    if(DBG) return DBG;
     if(pr<=K[0].p) return K[0];
     for(let i=0;i<K.length-1;i++){
       const a=K[i], b=K[i+1];

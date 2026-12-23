@@ -61,38 +61,39 @@ const SCENE = (function(){
     inter.normalMap.repeat.copy(inter.map.repeat);
     inter.roughnessMap.repeat.copy(inter.map.repeat);
 
-    const cer = pbr('tile', {ns:1.0});
-    cer.map.repeat.set((INNER.x1-INNER.x0)/2.0, (INNER.z1-INNER.z0)/2.0);
+    const cer = pbr('plaster', {ns:0.45, color:0xe8dcc6});
+    cer.map.repeat.set(6,11);
     cer.normalMap.repeat.copy(cer.map.repeat);
     cer.roughnessMap.repeat.copy(cer.map.repeat);
 
-    inter.color.setHex(0xb4b8bd);
+    inter.color.setHex(0x9aa2a8);
     mats.floorHall  = inter;
     mats.floorInner = cer;
-    mats.wood       = pbr('wood', {ns:1.0, color:0xd8c8ba});
-    mats.woodDark   = pbr('wood', {ns:1.0, color:0xb9a894});
-    mats.woodFurn   = pbr('wood', {ns:1.0, color:0xd8c3ab});
+    mats.wood       = pbr('wood', {ns:1.0, color:0xa28b74});
+    mats.woodDark   = pbr('wood', {ns:1.0, color:0x8a7562});
+    mats.woodFurn   = pbr('wood', {ns:1.0, color:0xa08a72});
     mats.woodFurn.map.repeat.set(2,2);
     mats.woodFurn.normalMap.repeat.set(2,2);
     mats.woodFurn.roughnessMap.repeat.set(2,2);
-    mats.plaster    = pbr('plaster', {ns:1.0, color:0xcbb4a3});
-    mats.plasterLt  = pbr('plaster', {ns:1.0, color:0xe0cbb8});
-    mats.zellige    = pbr('tile', {ns:1.2});
-    mats.zellige.map.repeat.set(3,3);
-    mats.zellige.normalMap.repeat.set(3,3);
-    mats.zellige.roughnessMap.repeat.set(3,3);
+    mats.plaster    = pbr('plaster', {ns:1.0, color:0xd3bfa4});
+    mats.plasterLt  = pbr('plaster', {ns:1.0, color:0xe3d3bd});
+    mats.zellige    = pbr('plaster', {ns:0.6, color:0xe2d3ba});
     mats.brass      = pbr('metal', {metal:1, ns:0.6, color:0xd9a35e, env:2.0});
-    mats.sofa       = pbr('fabric', {ns:1.0, color:0x8a6248});
+    mats.sofa       = pbr('fabric', {ns:1.0, color:0x6f5340});
     mats.sofa.map.repeat.set(3,3);
     mats.sofa.normalMap.repeat.set(3,3);
     mats.sofa.roughnessMap.repeat.set(3,3);
     mats.steel      = M({color:0x1b1b1b, metalness:.75, roughness:.42});
     mats.fabric     = M({color:0x7a563c, roughness:.9});
     mats.cream      = M({color:0xe6d6bd, roughness:.55});
+    mats.barTile    = pbr('plaster', {ns:0.8, color:0xe9dcc4});
+    mats.barTile.map.repeat.set(8,3);
+    mats.barTile.normalMap.repeat.set(8,3);
+    mats.barTile.roughnessMap.repeat.set(8,3);
     mats.glass      = M({color:0xdfe6e6, metalness:.35, roughness:.04, transparent:true, opacity:.15, side:THREE.DoubleSide, envMapIntensity:2.4});
     mats.poly       = M({color:0xf6f1e4, roughness:.35, transparent:true, opacity:.5, emissive:0xffe9c8, emissiveIntensity:.2, side:THREE.DoubleSide});
     mats.warm       = M({color:0xffd9a0, emissive:0xffb96a, emissiveIntensity:2.6, roughness:.4});
-    mats.warmSoft   = M({color:0xffe6c4, emissive:0xffcf9a, emissiveIntensity:1.2, roughness:.5});
+    mats.warmSoft   = M({color:0xffe6c4, emissive:0xffcf9a, emissiveIntensity:.7, roughness:.5});
     mats.dark       = M({color:0x120d0a, roughness:.9});
     mats.asphalt    = pbr('paving', {ns:1.0, color:0x4a4642});
     mats.asphalt.map.repeat.set(20,20);
@@ -133,7 +134,7 @@ const SCENE = (function(){
     const ux = dx/L, uz = dz/L;
     const base = Math.abs(dz)>Math.abs(dx) ? az : ax;
     const opens = (w.open||[]).map(([o0,o1])=>[o0-base,o1-base]).sort((p,q)=>p[0]-q[0]);
-    const mat = w.m==='wood'? mats.wood : w.m==='glass'? mats.glass : mats.plaster;
+    const mat = w.m==='wood'? mats.wood : w.m==='woodDark'? mats.woodDark : w.m==='glass'? mats.glass : mats.plaster;
     const segs = [];
     let t = 0;
     for(const [o0,o1] of opens){ if(o0>t) segs.push([t,o0]); t=Math.max(t,o1); }
@@ -194,21 +195,27 @@ const SCENE = (function(){
   function bg(w,h,d,x,y,z){ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g; }
 
   const CHAIR = ()=> mergeGeos([
-    bg(.44,.05,.44, 0,.45,0), bg(.44,.44,.05, 0,.68,-.2),
-    bg(.035,.45,.035, -.19,.225,-.19), bg(.035,.45,.035, .19,.225,-.19),
-    bg(.035,.45,.035, -.19,.225,.19), bg(.035,.45,.035, .19,.225,.19)
+    bg(.44,.05,.44, 0,.45,0), bg(.44,.44,.055, 0,.68,-.2),
+    bg(.40,.075,.40, 0,.40,0),
+    bg(.045,.45,.045, -.185,.225,-.185), bg(.045,.45,.045, .185,.225,-.185),
+    bg(.045,.45,.045, -.185,.225,.185), bg(.045,.45,.045, .185,.225,.185),
+    bg(.36,.03,.03, 0,.16,-.185), bg(.36,.03,.03, 0,.16,.185)
   ]);
   const TABLE = ()=> mergeGeos([
-    bg(.5,.045,.5, 0,.73,0), bg(.05,.73,.05, 0,.365,0), bg(.34,.035,.34, 0,.02,0)
+    bg(.5,.05,.5, 0,.73,0), bg(.42,.09,.42, 0,.655,0),
+    bg(.055,.66,.055, -.19,.33,-.19), bg(.055,.66,.055, .19,.33,-.19),
+    bg(.055,.66,.055, -.19,.33,.19), bg(.055,.66,.055, .19,.33,.19),
+    bg(.34,.035,.34, 0,.02,0)
   ]);
   const SOFA = ()=> mergeGeos([
-    bg(1.0,.42,1.8, 0,.21,0), bg(.18,.5,1.8, -.41,.62,0),
-    bg(.95,.2,.16, 0,.52,-.82), bg(.95,.2,.16, 0,.52,.82),
-    bg(.82,.1,1.5, .05,.47,0)
+    bg(1.0,.4,1.8, 0,.2,0), bg(.2,.52,1.8, -.4,.6,0),
+    bg(.92,.22,.17, 0,.51,-.815), bg(.92,.22,.17, 0,.51,.815),
+    bg(.78,.11,1.44, .06,.45,0), bg(.2,.12,1.44, -.3,.47,0)
   ]);
   const STOOL = ()=> mergeGeos([
-    bg(.36,.05,.36, 0,.62,0), bg(.04,.62,.04, -.14,.31,-.14), bg(.04,.62,.04, .14,.31,-.14),
-    bg(.04,.62,.04, -.14,.31,.14), bg(.04,.62,.04, .14,.31,.14)
+    bg(.36,.05,.36, 0,.62,0), bg(.045,.6,.045, -.13,.3,-.13), bg(.045,.6,.045, .13,.3,-.13),
+    bg(.045,.6,.045, -.13,.3,.13), bg(.045,.6,.045, .13,.3,.13),
+    bg(.26,.03,.03, 0,.22,0), bg(.03,.03,.26, 0,.22,0)
   ]);
 
   function instanced(geo, mat, list){
@@ -240,7 +247,7 @@ const SCENE = (function(){
     fh.rotation.x = -Math.PI/2; fh.position.set((HALL.x0+HALL.x1)/2, 0, (HALL.z0+HALL.z1)/2); fh.receiveShadow = true; root.add(fh);
     // two red lines on the interlock
     [1.55, 4.05].forEach(x=>{
-      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, HALL.z1-0.3), new THREE.MeshStandardMaterial({color:0x8d3a2c, roughness:.85}));
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, HALL.z1-0.3), new THREE.MeshStandardMaterial({color:0x585049, roughness:.9}));
       l.rotation.x = -Math.PI/2; l.position.set(x, 0.012, HALL.z1/2); root.add(l);
     });
     // inner floor
@@ -276,6 +283,11 @@ const SCENE = (function(){
     // inner hall ceiling
     const ceil = new THREE.Mesh(new THREE.BoxGeometry(6.6,.1,12.2), mats.plaster);
     ceil.position.set(10.23,3.62,15.0); addCut(ceil);
+
+    // closed timber door in the back opening
+    box(1.18,2.3,0.07, mats.woodDark, 5.675, 1.15, 20.93);
+    box(0.05,0.05,0.12, mats.brass, 5.12, 1.05, 20.88);
+    box(1.24,0.06,0.10, mats.woodDark, 5.675, 2.33, 20.93);
 
     // screen on the north wall
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.8), mats.screen);
@@ -321,7 +333,10 @@ const SCENE = (function(){
     shm.instanceMatrix.needsUpdate=true; root.add(shm);
 
     // ---------- bar & décor (east wall, south end) ----------
-    box(0.75,1.0,3.2, mats.zellige, 6.62, 0.5, 18.0);
+    box(0.75,1.0,3.2, mats.woodFurn, 6.62, 0.5, 18.0);
+    const bf = new THREE.Mesh(new THREE.PlaneGeometry(3.2,0.98), mats.barTile);
+    bf.rotation.y = -Math.PI/2; bf.position.set(6.243, 0.5, 18.0);
+    bf.receiveShadow = true; root.add(bf);
     box(0.85,0.07,3.3, mats.woodDark, 6.6, 1.03, 18.0);
     for(let i=0;i<3;i++){
       const z = 17.0+i*1.0;
@@ -355,8 +370,29 @@ const SCENE = (function(){
 
     // ---------- inner hall ----------
     // buffet counter on the south wall
-    box(3.3,1.0,0.7, mats.zellige, 9.55, 0.5, 20.4);
+    box(3.3,1.0,0.7, mats.woodFurn, 9.55, 0.5, 20.4);
+    const bf2 = new THREE.Mesh(new THREE.PlaneGeometry(3.3,0.98), mats.barTile);
+    bf2.position.set(9.55, 0.5, 20.045); bf2.rotation.y = Math.PI;
+    bf2.receiveShadow = true; root.add(bf2);
     box(3.4,0.07,0.8, mats.woodDark, 9.55, 1.03, 20.4);
+    // buffet counter props: display case, coffee machine, plates, trays, cups, menu board
+    box(0.95,0.05,0.62, mats.steel, 9.85, 1.64, 20.38);
+    box(0.90,0.55,0.58, mats.glass, 9.85, 1.36, 20.38);
+    for(const [px,py,pz] of [[9.62,1.20,20.38],[10.08,1.20,20.38]]){
+      for(let i=0;i<4;i++){
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.028,14), mats.cream);
+        p.position.set(px, py+i*0.035, pz); p.castShadow=true; root.add(p);
+      }
+    }
+    box(0.52,0.44,0.42, mats.steel, 10.72, 1.27, 20.42);
+    box(0.52,0.06,0.06, mats.brass, 10.72, 1.52, 20.42);
+    box(0.72,0.035,0.44, mats.brass, 8.75, 1.07, 20.36);
+    for(let i=0;i<5;i++){
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.038,0.032,0.085,10), mats.cream);
+      c.position.set(8.55+i*0.09, 1.11, 20.36); c.castShadow=true; root.add(c);
+    }
+    box(0.80,0.55,0.03, mats.cream, 9.30, 2.30, 20.83);
+    box(0.62,0.40,0.02, mats.dark, 9.30, 2.30, 20.81);
     box(0.35,1.5,3.0, mats.woodDark, 11.15, 0.75, 19.6);   // shelving
     // WC fixtures
     box(0.36,0.42,0.6, mats.cream, 11.2, 0.21, 20.4);
@@ -400,12 +436,12 @@ const SCENE = (function(){
     scene.add(dir); scene.add(dir.target);
     dir.target.position.set(6,0,11);
     const pl = (x,y,z,i,dist,col)=>{
-      const p = new THREE.PointLight(col||0xffb877, i, dist, 2);
+      const p = new THREE.PointLight(col||0xffcda2, i, dist, 1.6);
       p.position.set(x,y,z); scene.add(p);
     };
-    pl(3.5,3.2,5.0, 52, 22); pl(3.5,3.2,14.0, 52, 22);
-    pl(10.2,3.1,14.5, 40, 18);
-    pl(6.6,2.4,18.0, 12, 8, 0xffa860);
+    pl(3.5,3.35,5.0, 26, 26); pl(3.5,3.35,14.0, 26, 26);
+    pl(10.2,3.15,14.5, 20, 22);
+    pl(6.6,2.4,18.0, 7, 9, 0xffc79a);
   }
 
   function init(canvas){
