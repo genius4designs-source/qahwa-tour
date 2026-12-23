@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1310">
+<title>قهوة زمان — جولة من المخطط</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="sheet" aria-hidden="true"></canvas>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div id="glow"></div>
+</div>
+
+<header id="topbar">
+  <div class="brand">
+    <span class="mark">قهوة زمان</span>
+    <span class="sub" data-i18n="tagline">جولة من المخطط إلى الصالة</span>
+  </div>
+  <div class="tools">
+    <button id="lang" class="pill" type="button" aria-label="Language">EN</button>
+  </div>
+</header>
+
+<div id="cards"></div>
+
+<div id="hint" class="hint">
+  <span data-i18n="hint">اسكرول لتدخل من المدخل الأمامي</span>
+  <i class="chev"></i>
+</div>
+
+<div id="hud">
+  <div class="ruler" id="ruler">
+    <canvas id="rulercv"></canvas>
+    <div class="rlabel" id="rlabel">المخطط</div>
+  </div>
+</div>
+
+<div id="endcard">
+  <div class="ec-inner">
+    <div class="ec-title" data-i18n="endTitle">خلصت الجولة</div>
+    <p data-i18n="endBody">الصالة الخارجية ٧ × ٢١ متر و١٣٢ مقعد، والصالة الداخلية فيها البوفيه والحمام والمخزن، والدور واحد.</p>
+    <button id="back" class="btn" type="button" data-i18n="back">ارجع للمخطط</button>
+  </div>
+</div>
+
+<div id="fallback">
+  <div class="fb-inner">
+    <b data-i18n="fbTitle">المتصفح مش مشغل WebGL</b>
+    <p data-i18n="fbBody">المخطط شغال عادي، بس الجولة ثلاثية الأبعاد محتاجة متصفح حديث. افتحها من كروم أو سفاري.</p>
+  </div>
+</div>
+
+<div id="loading"><div class="spin"></div><span data-i18n="loading">بنجهز الجولة…</span></div>
+
+<div id="scroller"></div>
+
+<script src="three.min.js"></script>
+<script src="data.js"></script>
+<script src="tex.js"></script>
+<script src="sheet.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
