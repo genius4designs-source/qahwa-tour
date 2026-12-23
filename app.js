@@ -15,10 +15,11 @@
   let cards = [];
   let frame=0, fpsAcc=0, fpsN=0, lowDone=false;
   let lastT=performance.now();
-  let posterMode=false, posterIdx=-1, posterLayer=0, firstFrame=false, watchdog=null;
+  let posterMode=false, posterIdx=-1, posterLayer=0, firstFrame=false, glVerified=false, verifyTries=0, watchdog=null;
   const POSTERS = ['posters/s1.jpg','posters/s2.jpg','posters/s3.jpg','posters/s4.jpg',
                    'posters/s5.jpg','posters/s6.jpg','posters/s7.jpg','posters/s8.jpg'];
   const forceNoGL = qs.has('nowebgl');
+  const forceGL = qs.has('forcegl');
   const bare = qs.has('bare');
 
   /* ---------------- poses ---------------- */
@@ -140,6 +141,35 @@
     return best;
   }
 
+  function checkFrame(){
+    try{
+      const gl = SCENE.renderer.getContext();
+      const W2 = gl.drawingBufferWidth, H2 = gl.drawingBufferHeight;
+      if(!W2 || !H2) return;
+      const bw = Math.min(48, W2), bh = Math.min(48, H2);
+      const buf = new Uint8Array(bw*bh*4);
+      const pts = [[0.5,0.5],[0.3,0.4],[0.7,0.4],[0.5,0.7],[0.2,0.6],[0.8,0.6]];
+      let maxv = 0;
+      for(const [fx,fy] of pts){
+        const x = Math.max(0, Math.min(W2-bw, Math.floor(W2*fx - bw/2)));
+        const y = Math.max(0, Math.min(H2-bh, Math.floor(H2*fy - bh/2)));
+        gl.readPixels(x, y, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        for(let i=0;i<buf.length;i+=4) maxv = Math.max(maxv, buf[i]+buf[i+1]+buf[i+2]);
+        if(maxv > 30) break;
+      }
+      verifyTries++;
+      if(maxv > 30){
+        glVerified = true; firstFrame = true;
+        if(watchdog){ clearTimeout(watchdog); watchdog=null; }
+      } else if(verifyTries > 40){
+        usePosters('blank-frame');
+      }
+    }catch(e){
+      verifyTries++;
+      if(verifyTries > 40) usePosters('verify-error');
+    }
+  }
+
   /* ---------------- cards ---------------- */
   function buildCards(){
     const host = $('#cards');
@@ -161,15 +191,22 @@
     });
   }
 
-  function hasWebGL(){
+  function glProbe(){
     try{
       const c=document.createElement('canvas');
       const gl=c.getContext('webgl2')||c.getContext('webgl');
-      if(!gl) return false;
+      if(!gl) return {ok:false, name:''};
+      let name='';
+      try{
+        const ext=gl.getExtension('WEBGL_debug_renderer_info');
+        if(ext) name = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'');
+      }catch(e){}
       const lose = gl.getExtension('WEBGL_lose_context'); if(lose) lose.loseContext();
-      return true;
-    }catch(e){ return false; }
+      return {ok:true, name:name};
+    }catch(e){ return {ok:false, name:''}; }
   }
+  const SOFT = /swiftshader|llvmpipe|software|basic render|mesa offscreen/i;
+  function isSoftware(name){ return SOFT.test(name||''); }
 
   /* ---------------- layout ---------------- */
   function layout(){
@@ -183,6 +220,7 @@
     rulerCanvas.width = Math.round(rw*DPR); rulerCanvas.height = Math.round(44*DPR);
     rulerCanvas.style.width = rw+'px'; rulerCanvas.style.height='44px';
     if(glOK && !posterMode) SCENE.resize(W,H);
+    measureScroll();
     drawSheet();
     updatePlanPose();
     lastLang = lang;
@@ -193,23 +231,26 @@
   }
 
   /* ---------------- scroll ---------------- */
-  function scrollProgress(){
-    const max = document.documentElement.scrollHeight - innerHeight;
-    return max>0 ? Math.max(0, Math.min(1, scrollY/max)) : 0;
-  }
+  let maxScroll = 1, lastDraw = -1, dtPrev = 0, frameMsAvg = 0, frameMsMax = 0;
+  function measureScroll(){ maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight); }
+  function scrollProgress(){ return Math.max(0, Math.min(1, scrollY/maxScroll)); }
 
   /* ---------------- loop ---------------- */
   function tick(){
+    POSTERS.slice(0,3).forEach(src=>{ const im=new Image(); im.src=src; });
     requestAnimationFrame(tick);
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - dtPrev)/1000) || 0.016; dtPrev = now;
     pTarget = forced!==null ? forced : scrollProgress();
-    p += (pTarget - p) * (forced!==null ? 1 : 0.14);
-    if(Math.abs(pTarget-p) < 0.0004) p = pTarget;
+    const k = 1 - Math.exp(-dt * 8.5);
+    p += (pTarget - p) * (forced!==null ? 1 : k);
+    if(Math.abs(pTarget-p) < 0.0006) p = pTarget;
 
     // sheet / gl crossfade
-    const so = p<0.02?1 : Math.max(0, 1-(p-0.02)/0.055);
-    sheetCanvas.style.opacity = so.toFixed(3);
-    glCanvas.style.opacity = (1-so).toFixed(3);
-    $('#glow').style.opacity = p>0.06? '1':'0';
+    const so = glVerified ? (p<0.02?1 : Math.max(0, 1-(p-0.02)/0.055)) : 1;
+    sheetCanvas.style.opacity = posterMode ? '0' : so.toFixed(3);
+    glCanvas.style.opacity = glVerified ? '1' : '0';
+    $('#glow').style.opacity = (glVerified && p>0.06) ? '1':'0';
 
     if(posterMode){
       showPoster(activePosterIndex());
@@ -223,7 +264,7 @@
       const a = Math.max(0, Math.min(1, (p-0.165)/0.055));
       SCENE.setCut(a);
       SCENE.renderer.render(SCENE.scene, cam);
-      if(!firstFrame){ firstFrame = true; if(watchdog){ clearTimeout(watchdog); watchdog=null; } }
+      if(!glVerified) checkFrame();
     }
 
     // cards
@@ -234,11 +275,18 @@
     }
     // hint / end
     $('#hint').classList.toggle('off', p>0.018);
+    document.getElementById('minimap').classList.toggle('off', p<0.055 || p>0.94);
     $('#endcard').classList.toggle('on', p>0.945);
 
-    // ruler
-    drawRuler();
+    if(Math.abs(p-lastDraw) > 0.0008 || qs.has('stats')){ drawRuler(); lastDraw = p; }
+    drawMinimap();
     frame++;
+    const fms = dt*1000;
+    frameMsAvg = frameMsAvg? frameMsAvg*0.92 + fms*0.08 : fms;
+    if(fms > frameMsMax) frameMsMax = fms;
+    if(qs.has('stats') && frame%20===0){
+      document.title = 'fps=' + (1000/frameMsAvg).toFixed(1) + ' avg=' + frameMsAvg.toFixed(1) + 'ms max=' + frameMsMax.toFixed(1) + ' p=' + p.toFixed(3);
+    }
     if(frame>30 && !lowDone && glOK && !posterMode){
       fpsAcc += 1; fpsN += 1;
       if(frame%30===0){
@@ -255,8 +303,40 @@
     SHEET.ruler(rctx, w, h, p, stopP.map((pp,i)=>({p:pp, i})), lang, DPR);
     const idx = stopP.findIndex(pp=>Math.abs(p-pp)<0.030);
     const label = $('#rlabel');
-    const txt = idx>=0 ? (TEXT[lang].rulerStop+' '+SHEET.num(idx+1,lang)) : TEXT[lang].planLabel;
+    let txt = idx>=0 ? (TEXT[lang].rulerStop+' '+SHEET.num(idx+1,lang)) : TEXT[lang].planLabel;
+    if(qs.has('stats')) txt = 'fps ' + (1000/(frameMsAvg||16)).toFixed(1) + ' · ' + (frameMsAvg||16).toFixed(1) + 'ms · max ' + frameMsMax.toFixed(0) + 'ms';
     if(label.textContent!==txt) label.textContent = txt;
+  }
+
+  /* ---------------- minimap ---------------- */
+  let mmCtx = null;
+  function drawMinimap(){
+    const cv = document.getElementById('mmcv');
+    if(!cv) return;
+    if(!mmCtx) mmCtx = cv.getContext('2d');
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if(!w || !h) return;
+    if(cv.width !== Math.round(w*DPR) || cv.height !== Math.round(h*DPR)){
+      cv.width = Math.round(w*DPR); cv.height = Math.round(h*DPR);
+    }
+    const x = mmCtx;
+    x.setTransform(DPR,0,0,DPR,0,0);
+    x.clearRect(0,0,w,h);
+    const s = Math.min((w-6)/13.46, (h-6)/21);
+    const ox = (w - 13.46*s)/2, oy = (h - 21*s)/2;
+    const PX = v=> ox + v*s, PZ = v=> oy + v*s;
+    x.fillStyle = 'rgba(247,243,234,.10)';
+    x.fillRect(PX(0), PZ(0), 7*s, 21*s);
+    x.fillRect(PX(7), PZ(9), 6.46*s, 12*s);
+    x.strokeStyle = 'rgba(232,213,186,.5)'; x.lineWidth = 1;
+    x.strokeRect(PX(0), PZ(0), 7*s, 21*s);
+    x.strokeRect(PX(7), PZ(9), 6.46*s, 12*s);
+    const pose = samplePose(p);
+    const cx = PX(pose.pos[0]), cz = PZ(pose.pos[2]);
+    const ang = Math.atan2(pose.tgt[0]-pose.pos[0], pose.tgt[2]-pose.pos[2]);
+    x.strokeStyle = 'rgba(217,165,102,.9)'; x.lineWidth = 1.4;
+    x.beginPath(); x.moveTo(cx,cz); x.lineTo(cx+Math.sin(ang)*10, cz+Math.cos(ang)*10); x.stroke();
+    x.beginPath(); x.arc(cx,cz,2.6,0,7); x.fillStyle = '#f6e3c6'; x.fill();
   }
 
   /* ---------------- language ---------------- */
@@ -282,12 +362,14 @@
   function init(){
     if(bare) document.documentElement.classList.add('bare');
     layout();
+    measureScroll();
     applyLang(lang);
     updatePlanPose();
     $('#loading').classList.add('off');
     const l0=$('#loading'); if(l0) setTimeout(()=>l0.remove(), 700);
 
-    if(forceNoGL || !hasWebGL()){ usePosters(forceNoGL? 'forced' : 'no-webgl'); }
+    const probe = forceGL ? {ok:true,name:''} : glProbe();
+    if(forceNoGL || !probe.ok || isSoftware(probe.name)){ usePosters(forceNoGL? 'forced' : (!probe.ok? 'no-webgl' : 'software:'+probe.name)); }
     else {
       // build after the first paint so the sheet is on screen immediately
       requestAnimationFrame(()=> setTimeout(()=>{
@@ -297,7 +379,7 @@
           SCENE.resize(W,H);
           glCanvas.addEventListener('webglcontextlost', ()=>{ usePosters('context-lost'); }, false);
         }catch(e){ glOK=false; usePosters('init: '+(e&&e.message)); }
-        watchdog = setTimeout(()=>{ if(!firstFrame) usePosters('timeout'); }, 3000);
+        watchdog = setTimeout(()=>{ if(!glVerified) usePosters('timeout'); }, 1500);
       }, 60));
     }
     $('#loading').classList.add('off');
@@ -307,8 +389,18 @@
     addEventListener('orientationchange', ()=> setTimeout(layout, 220));
     $('#lang').addEventListener('click', ()=> applyLang(lang==='ar'?'en':'ar'));
     $('#back').addEventListener('click', ()=> scrollTo({top:0, behavior:'smooth'}));
+    const rcv = $('#rulercv');
+    rcv.style.pointerEvents = 'auto'; rcv.style.cursor = 'pointer';
+    rcv.addEventListener('click', (ev)=>{
+      const r = rcv.getBoundingClientRect();
+      const fx = (ev.clientX - r.left) / r.width;
+      let best = 0, bd = 9;
+      stopP.forEach((pp,i)=>{ const d = Math.abs(pp-fx); if(d<bd){bd=d;best=i;} });
+      scrollTo({top: stopP[best]*maxScroll, behavior:'smooth'});
+    });
 
     if(forced!==null){ p = forced; pTarget = forced; }
+    POSTERS.slice(0,3).forEach(src=>{ const im=new Image(); im.src=src; });
     requestAnimationFrame(tick);
   }
 
